@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>GSAP Mouse Move Animation — Parallax + Cursor</title>
+  <!-- GSAP CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js" defer></script>
+
+  <style>
+    :root{
+      --bg: #0f1724;
+      --accent: #6ee7b7;
+      --muted: #94a3b8;
+    }
+
+    html,body{
+      height:100%;
+      margin:0;
+      font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+      background: linear-gradient(180deg,#071022 0%, var(--bg) 100%);
+      color: #fff;
+      overflow:hidden;
+    }
+
+    .stage{
+      position:relative;
+      width:100vw;
+      height:100vh;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      perspective:1000px; /* helps 3D feel */
+    }
+
+    /* Decorative layered elements (parallax layers) */
+    .parallax-item{
+      position:absolute;
+      left:50%;
+      top:50%;
+      transform:translate(-50%,-50%);
+      will-change: transform;
+      pointer-events:none;
+      user-select:none;
+      border-radius:16px;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      box-shadow: 0 10px 30px rgba(2,6,23,0.6);
+      font-weight:600;
+    }
+
+    /* sizes + visuals for three layers */
+    .layer-1{ width:720px; height:420px; background: linear-gradient(135deg,#0ea5a9 0%, #06b6d4 100%); opacity:0.14; transform-style: preserve-3d; }
+    .layer-2{ width:420px; height:260px; background: linear-gradient(135deg,#7c3aed 0%, #6366f1 100%); opacity:0.20; }
+    .layer-3{ width:220px; height:140px; background: linear-gradient(135deg,#f59e0b 0%, #fb7185 100%); opacity:0.95; color:#071022; }
+
+    /* small floating icons */
+    .dot{
+      position:absolute;
+      width:18px;
+      height:18px;
+      border-radius:50%;
+      background:var(--accent);
+      box-shadow: 0 6px 18px rgba(0,0,0,0.35);
+      will-change: transform;
+      pointer-events:none;
+    }
+
+    /* Cursor follower */
+    .cursor-follower{
+      position:fixed;
+      left:0;
+      top:0;
+      width:22px;
+      height:22px;
+      border-radius:50%;
+      transform: translate(-50%,-50%);
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.14);
+      backdrop-filter: blur(4px);
+      pointer-events:none;
+      mix-blend-mode: screen;
+      will-change: transform;
+    }
+
+    /* small hint text */
+    .hint{
+      position: absolute;
+      bottom: 3vh;
+      left: 50%;
+      transform: translateX(-50%);
+      color: var(--muted);
+      font-size:13px;
+      letter-spacing:0.6px;
+    }
+
+    @media (max-width: 700px){
+      .layer-1{ display:none }
+      .layer-2{ width:300px; height:180px; }
+      .layer-3{ width:160px; height:100px; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="stage" id="stage">
+    <!-- Large background layer (slowest) -->
+    <div class="parallax-item layer-1" data-speed="0.03"></div>
+    <!-- Middle layer -->
+    <div class="parallax-item layer-2" data-speed="0.07"></div>
+    <!-- Foreground layer -->
+    <div class="parallax-item layer-3" data-speed="0.14">GSAP</div>
+
+    <!-- Some floating dots to illustrate depth -->
+    <div class="dot" style="left:10%; top:20%;" data-speed="0.12"></div>
+    <div class="dot" style="left:85%; top:30%;" data-speed="0.06"></div>
+    <div class="dot" style="left:20%; top:78%;" data-speed="0.08"></div>
+
+    <!-- Cursor follower -->
+    <div class="cursor-follower" id="follower"></div>
+
+    <div class="hint">Move your mouse — parallax + cursor follower with GSAP</div>
+  </div>
+
+  <script>
+    // Wait until GSAP is available
+    window.addEventListener('load', () => {
+      const items = document.querySelectorAll('.parallax-item, .dot');
+      const follower = document.getElementById('follower');
+      const stage = document.getElementById('stage');
+
+      // Optional: smoother animation using a small lerp via GSAP durations
+      let lastMouse = { x: window.innerWidth/2, y: window.innerHeight/2 };
+
+      function handleMove(e){
+        // Support touch events: if it's touch, use e.touches[0]
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+
+        // offset from center: makes motion symmetrical
+        const centerX = clientX - window.innerWidth / 2;
+        const centerY = clientY - window.innerHeight / 2;
+
+        // Move each parallax element based on its data-speed
+        items.forEach(el => {
+          const speed = parseFloat(el.dataset.speed) || 0.05;
+          // multiply offset by speed; negative sign to create converging parallax
+          const x = centerX * speed * -1;
+          const y = centerY * speed * -1;
+
+          // small rotation for extra depth for layers
+          const rot = centerX * speed * 0.02;
+
+          // animate with GSAP (smooth)
+          gsap.to(el, {
+            x: x,
+            y: y,
+            rotation: rot,
+            duration: 0.8,
+            ease: 'power3.out'
+          });
+        });
+
+        // cursor follower — keep it snappy but smooth
+        gsap.to(follower, {
+          x: clientX,
+          y: clientY,
+          duration: 0.18,
+          ease: 'power3.out'
+        });
+
+        lastMouse.x = clientX;
+        lastMouse.y = clientY;
+      }
+
+      // Attach listeners
+      window.addEventListener('mousemove', handleMove, { passive: true });
+      window.addEventListener('touchmove', handleMove, { passive: true });
+
+      // Optional: subtle idle animation for layers when mouse is stationary
+      gsap.to('.parallax-item', {
+        y: '+=6',
+        yoyo: true,
+        repeat: -1,
+        ease: 'sine.inOut',
+        duration: 6,
+        stagger: 0.4,
+        opacity: '+=0' // ensures the tween targets them but doesn't change opacity
+      });
+
+      // On resize, update anything if needed
+      window.addEventListener('resize', () => {
+        // nothing required here for this simple example, but you can reset transforms if desired
+      });
+    });
+  </script>
+</body>
+</html>
